@@ -11,7 +11,7 @@
 
   /* ---------------- RENDER DE CONTEÚDO ---------------- */
   $("#servicesTrack").innerHTML = D.services.map((s, i) => `
-    <article class="card" data-cursor="Agendar" data-service="${s.id}">
+    <article class="card" data-service="${s.id}">
       <img src="${D.img(s.img, 700)}" alt="${s.name}" loading="lazy" />
       <span class="card__n">${String(i + 1).padStart(2, "0")}</span>
       <div class="card__body">
@@ -22,7 +22,7 @@
     </article>`).join("");
 
   $("#galleryGrid").innerHTML = D.gallery.map((id) => `
-    <figure class="g" data-cursor="Ver"><img src="${D.img(id, 800)}" alt="Trabalho do Oásis Beauty" loading="lazy" /></figure>`).join("");
+    <figure class="g"><img src="${D.img(id, 800)}" alt="Trabalho do Oásis Beauty" loading="lazy" /></figure>`).join("");
 
   $("#reviews").innerHTML = D.testimonials.map((t) => `
     <figure class="review"><blockquote>${t.text}</blockquote><cite>${t.name} · Google</cite></figure>`).join("");
@@ -45,6 +45,9 @@
   };
   burger.addEventListener("click", () => toggleMenu(burger.getAttribute("aria-expanded") !== "true"));
   $$(".menu a").forEach((a) => a.addEventListener("click", () => toggleMenu(false)));
+
+  /* ---------------- SERVIÇOS: carrossel livre (não trava a página) ---------------- */
+  initServicesCarousel();
 
   /* ---------------- AGENDAMENTO (prévia do SaaS) ---------------- */
   initBooking();
@@ -71,6 +74,7 @@
   gsap.ticker.add((t) => lenis.raf(t * 1000));
   gsap.ticker.lagSmoothing(0);
   lenis.stop();
+  window.__oasisLenis = lenis;
 
   $$('a[href^="#"]').forEach((a) =>
     a.addEventListener("click", (e) => {
@@ -90,21 +94,8 @@
     lastY = scroll;
   });
 
-  /* ---------------- CURSOR + MAGNÉTICOS ---------------- */
-  const cursor = $(".cursor"), label = $(".cursor__label");
+  /* ---------------- BOTÕES MAGNÉTICOS ---------------- */
   if (matchMedia("(hover: hover)").matches) {
-    const xTo = gsap.quickTo(cursor, "x", { duration: 0.35, ease: "power3" });
-    const yTo = gsap.quickTo(cursor, "y", { duration: 0.35, ease: "power3" });
-    addEventListener("mousemove", (e) => { xTo(e.clientX); yTo(e.clientY); });
-
-    document.addEventListener("mouseover", (e) => {
-      const big = e.target.closest("[data-cursor]");
-      const link = e.target.closest("a, button");
-      cursor.classList.toggle("is-big", !!big);
-      cursor.classList.toggle("is-link", !big && !!link);
-      label.textContent = big ? big.dataset.cursor : "";
-    });
-
     $$(".magnetic").forEach((el) => {
       const mx = gsap.quickTo(el, "x", { duration: 0.6, ease: "elastic.out(1, 0.4)" });
       const my = gsap.quickTo(el, "y", { duration: 0.6, ease: "elastic.out(1, 0.4)" });
@@ -116,14 +107,6 @@
       el.addEventListener("mouseleave", () => { mx(0); my(0); });
     });
   }
-
-  // clicar num card de serviço leva ao agendamento já com o serviço escolhido
-  $$(".card").forEach((c) =>
-    c.addEventListener("click", () => {
-      window.__oasisPickService?.(c.dataset.service);
-      lenis.scrollTo("#agendar", { offset: -40, duration: 1.6 });
-    })
-  );
 
   /* ---------------- PRELOADER → HERO ---------------- */
   const heroSplit = new SplitText(".hero__title .line", { type: "words" });
@@ -198,25 +181,8 @@
     gsap.from(e, { x: -30, autoAlpha: 0, duration: 1, ease: "expo.out", scrollTrigger: { trigger: e, start: "top 90%" } })
   );
 
-  /* ---------------- SERVIÇOS: scroll horizontal (desktop) ---------------- */
-  const mm = gsap.matchMedia();
-  mm.add("(min-width: 901px)", () => {
-    const trackEl = $("#servicesTrack");
-    const dist = () => trackEl.scrollWidth - (innerWidth - trackEl.getBoundingClientRect().left) + 40;
-    const tween = gsap.to(trackEl, {
-      x: () => -dist(), ease: "none",
-      scrollTrigger: { trigger: ".services", pin: ".services__pin", start: "top top", end: () => "+=" + dist(), scrub: 1, invalidateOnRefresh: true },
-    });
-    $$(".card", trackEl).forEach((c) => {
-      gsap.from(c, {
-        yPercent: 18, rotate: 3, autoAlpha: 0.3, ease: "power2.out",
-        scrollTrigger: { trigger: c, containerAnimation: tween, start: "left 100%", end: "left 60%", scrub: true },
-      });
-    });
-  });
-  mm.add("(max-width: 900px)", () => {
-    gsap.from(".card", { y: 60, autoAlpha: 0, stagger: 0.1, duration: 1, ease: "expo.out", scrollTrigger: { trigger: ".services__track", start: "top 85%" } });
-  });
+  /* ---------------- SERVIÇOS: entrada dos cards ---------------- */
+  gsap.from(".card", { y: 60, autoAlpha: 0, stagger: 0.1, duration: 1, ease: "expo.out", scrollTrigger: { trigger: ".services__track", start: "top 85%" } });
 
   /* ---------------- RITUAL: troca de imagem por etapa ---------------- */
   const imgs = $$(".ritual__img");
@@ -264,6 +230,59 @@
       if (e.isIntersecting) imgs.forEach((im, j) => im.classList.toggle("is-active", j === +e.target.dataset.step));
     }), { rootMargin: "-45% 0px -45% 0px" });
     $$(".step").forEach((s) => io.observe(s));
+  }
+
+  function initServicesCarousel() {
+    const tr = $("#servicesTrack"), prevB = $("#svcPrev"), nextB = $("#svcNext"), bar = $("#svcBar");
+    const step = () => ($(".card", tr)?.offsetWidth || 300) + 32;
+    const sync = () => {
+      const max = tr.scrollWidth - tr.clientWidth;
+      const p = max > 0 ? tr.scrollLeft / max : 1;
+      bar.style.transform = `scaleX(${Math.max(0.08, p)})`;
+      prevB.disabled = tr.scrollLeft < 8;
+      nextB.disabled = tr.scrollLeft > max - 8;
+    };
+    prevB.addEventListener("click", () => tr.scrollBy({ left: -step() }));
+    nextB.addEventListener("click", () => tr.scrollBy({ left: step() }));
+    tr.addEventListener("scroll", sync, { passive: true });
+    addEventListener("resize", sync);
+    tr.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowRight") { e.preventDefault(); tr.scrollBy({ left: step() }); }
+      if (e.key === "ArrowLeft") { e.preventDefault(); tr.scrollBy({ left: -step() }); }
+    });
+
+    // arrastar com o mouse (no toque o scroll nativo já resolve)
+    let down = false, moved = false, x0 = 0, s0 = 0;
+    tr.addEventListener("pointerdown", (e) => {
+      if (e.pointerType !== "mouse" || e.button !== 0) return;
+      e.preventDefault();
+      down = true; moved = false; x0 = e.clientX; s0 = tr.scrollLeft;
+    });
+    addEventListener("pointermove", (e) => {
+      if (!down) return;
+      const dx = e.clientX - x0;
+      if (!moved && Math.abs(dx) > 6) { moved = true; tr.classList.add("is-dragging"); }
+      if (moved) tr.scrollLeft = s0 - dx;
+    });
+    addEventListener("pointerup", () => {
+      if (!down) return;
+      down = false;
+      if (moved) {
+        tr.classList.remove("is-dragging");
+        const w = step();
+        tr.scrollTo({ left: Math.round(tr.scrollLeft / w) * w });
+      }
+    });
+
+    // clicar num card leva ao agendamento já com o serviço escolhido
+    tr.addEventListener("click", (e) => {
+      const c = e.target.closest(".card");
+      if (!c || moved) return;
+      window.__oasisPickService?.(c.dataset.service);
+      const target = $("#agendar");
+      window.__oasisLenis ? window.__oasisLenis.scrollTo(target, { offset: -40, duration: 1.6 }) : target.scrollIntoView({ behavior: "smooth" });
+    });
+    sync();
   }
 
   function initReviews() {
