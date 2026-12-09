@@ -402,3 +402,7 @@ body::after {
   .about__manifesto .w { opacity: 1 !important; }
   .loader { display: none; }
 }
+
+.services__all { margin-top: 1.4rem; align-self: flex-start; }
+.services__all::before { background: var(--cream); }
+.services__all:hover { color: var(--ink); }

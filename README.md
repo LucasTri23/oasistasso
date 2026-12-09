@@ -16,6 +16,9 @@ css/style.css
 js/data.js     ← conteúdo editável: serviços, equipe, horários, depoimentos, galeria
 js/main.js     ← animações e lógica do agendamento
 assets/img/    ← logo e (futuramente) fotos reais
+servicos.html  ← catálogo com valores (abas, busca, seleção → WhatsApp)
+js/catalog-data.js ← categorias, serviços, preços e pacotes (VALORES ILUSTRATIVOS)
+js/catalog.js  ← animações e lógica do catálogo
 ROADMAP-SAAS.md ← plano do painel de gestão (fase 2)
 ```
 
@@ -34,5 +37,5 @@ npx serve .        # ou: python -m http.server 8080
 - [ ] **Logo em alta resolução** (de preferência SVG ou PNG transparente)
 - [ ] **Horário de funcionamento** completo (o Google mostra apenas "fecha às 18h")
 - [ ] **Nomes e fotos da equipe**
-- [ ] Preços, se quiserem exibir
+- [ ] **Tabela de preços oficial**: trocar os valores ilustrativos em `js/catalog-data.js` (preço fixo ou "a partir de")
 - [ ] Domínio próprio (ex.: oasisbeauty.com.br)
